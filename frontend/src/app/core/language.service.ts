@@ -171,7 +171,7 @@ const MALAY: Record<string, string> = {
   'Undo the last payment for': 'Buat asal bayaran terakhir untuk', 'and its payment history?': 'dan sejarah bayaran?',
   'Remove the budget for': 'Buang bajet untuk', 'Delete goal': 'Padam matlamat',
   'Delete contact': 'Padam kenalan', 'Call': 'Panggil', 'WhatsApp': 'WhatsApp',
-  'Search contacts': 'Cari kenalan', 'Phone number': 'Nombor telefon', 'Notes': 'Catatan',
+  'Search contacts': 'Cari kenalan', 'Phone number': 'Nombor telefon', 'Notes': 'Catatan', 'Birth date': 'Tarikh lahir', 'optional': 'pilihan',
   'Current month only': 'Bulan semasa sahaja', 'For the rest of the month': 'Untuk baki bulan ini',
   'Member joined': 'Ahli menyertai isi rumah', 'Member left': 'Ahli meninggalkan isi rumah',
   'Household created': 'Isi rumah dicipta', 'User registered': 'Pengguna mendaftar',

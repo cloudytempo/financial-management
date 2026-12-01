@@ -7,14 +7,42 @@ const ORDER = 'ORDER BY event_date, event_time NULLS FIRST, id';
 
 router.get('/', wrap(async (req, res) => {
   const { from, to } = req.query;
-  const { rows } = await pool.query(`SELECT ${COLS} FROM events WHERE household_id=$1 AND event_date BETWEEN $2 AND $3 ${ORDER}`, [req.household.id, from, to]);
-  res.json(rows);
+  const { rows: events } = await pool.query(`SELECT ${COLS} FROM events WHERE household_id=$1 AND event_date BETWEEN $2 AND $3 ${ORDER}`, [req.household.id, from, to]);
+  
+  const { rows: birthdays } = await pool.query(`
+    SELECT 
+      CONCAT('bd_', c.id) AS id,
+      CONCAT(c.name, '''s Birthday') AS title,
+      'Birthday' AS type,
+      TO_CHAR(MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM DATE($2::text))::int, EXTRACT(DAY FROM c.birth_date)::int), 'YYYY-MM-DD') AS event_date,
+      NULL AS event_time,
+      CONCAT('Born ', EXTRACT(YEAR FROM c.birth_date)::int) AS notes
+    FROM contacts
+    WHERE household_id=$1 AND birth_date IS NOT NULL
+      AND MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM c.birth_date)::int, EXTRACT(DAY FROM c.birth_date)::int)::date BETWEEN DATE($2::text) AND DATE($3::text)
+  `, [req.household.id, from, to]);
+  
+  res.json([...events, ...birthdays]);
 }));
 // Agenda: everything from today onward for the next N days (default 60).
 router.get('/upcoming', wrap(async (req, res) => {
   const from = new Date(), to = new Date(); to.setDate(to.getDate() + (Number(req.query.days) || 60));
-  const { rows } = await pool.query(`SELECT ${COLS} FROM events WHERE household_id=$1 AND event_date BETWEEN $2 AND $3 ${ORDER}`, [req.household.id, fmtDate(from), fmtDate(to)]);
-  res.json(rows);
+  const { rows: events } = await pool.query(`SELECT ${COLS} FROM events WHERE household_id=$1 AND event_date BETWEEN $2 AND $3 ${ORDER}`, [req.household.id, fmtDate(from), fmtDate(to)]);
+  
+  const { rows: birthdays } = await pool.query(`
+    SELECT 
+      CONCAT('bd_', c.id) AS id,
+      CONCAT(c.name, '''s Birthday') AS title,
+      'Birthday' AS type,
+      TO_CHAR(MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM c.birth_date)::int, EXTRACT(DAY FROM c.birth_date)::int), 'YYYY-MM-DD') AS event_date,
+      NULL AS event_time,
+      CONCAT('Born ', EXTRACT(YEAR FROM c.birth_date)::int) AS notes
+    FROM contacts
+    WHERE household_id=$1 AND birth_date IS NOT NULL
+      AND MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM c.birth_date)::int, EXTRACT(DAY FROM c.birth_date)::int)::date BETWEEN DATE($2::text) AND DATE($3::text)
+  `, [req.household.id, fmtDate(from), fmtDate(to)]);
+  
+  res.json([...events, ...birthdays]);
 }));
 router.post('/', wrap(async (req, res) => {
   const { title, event_date, event_time, notes, type } = req.body || {};

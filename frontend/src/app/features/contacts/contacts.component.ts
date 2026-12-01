@@ -54,6 +54,7 @@ import { SkeletonComponent } from '../../shared/skeleton.component';
         <label class="full">{{ 'Phone number' | tr }}<input name="phone" type="tel" inputmode="tel" [(ngModel)]="form.phone" [placeholder]="'e.g. 012-345 6789' | tr" required></label>
         <label class="full">{{ 'Category' | tr }}<select name="cat" [(ngModel)]="form.category">@for (c of cats; track c) { <option [ngValue]="c">{{ c | tr }}</option> }</select></label>
         <label class="full">{{ 'Notes' | tr }}<input name="notes" [(ngModel)]="form.notes" [placeholder]="'e.g. TNB careline, plumber' | tr"></label>
+        <label class="full">{{ 'Birth date' | tr }} <span class="muted">({{ 'optional' | tr }})</span><input name="birth_date" type="date" [(ngModel)]="form.birth_date"></label>
         <label class="check full"><input type="checkbox" name="fav" [(ngModel)]="form.favorite"> {{ 'Show on dashboard (quick call)' | tr }}</label>
         <div class="full">
           <label>{{ 'Payment QR' | tr }}<input type="file" name="qr" accept="image/png,image/jpeg,image/webp" (change)="pickQr($event)"></label>
@@ -79,7 +80,7 @@ export class ContactsComponent implements OnInit {
     const q = this.q.trim().toLowerCase();
     return this.items.filter((c) => (!this.cat || c.category === this.cat) && (!q || c.name.toLowerCase().includes(q) || c.phone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '\u0000') || c.phone.includes(q)));
   }
-  blank() { return { id: null, name: '', phone: '', category: 'Family', notes: '', favorite: false }; }
+  blank() { return { id: null, name: '', phone: '', category: 'Family', notes: '', favorite: false, birth_date: '' }; }
   tel(p: string) { return 'tel:' + p.replace(/[^\d+]/g, ''); }
   wa(p: string) { const d = p.replace(/[^\d+]/g, ''); return 'https://wa.me/' + (d.startsWith('+') ? d.slice(1) : d.startsWith('0') ? '60' + d.slice(1) : d); } // Malaysian 01x numbers -> 601x
   ngOnInit() { this.load(); }

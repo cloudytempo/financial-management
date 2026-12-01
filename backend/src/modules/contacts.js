@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { wrap, lockDown } = require('../util');
-const COLS = 'id,name,phone,category,notes,favorite';
+const COLS = "id,name,phone,category,notes,favorite,to_char(birth_date,'YYYY-MM-DD') AS birth_date";
 const CATS = ['Family', 'Emergency', 'Utilities', 'Services', 'Work', 'Other'];
 const ok = (b) => b.name && /^[+0-9()\-\s]{3,20}$/.test(b.phone || '') && CATS.includes(b.category || 'Other');
 
@@ -33,15 +33,17 @@ router.post('/emergency-seed', wrap(async (req, res) => {
 router.post('/', wrap(async (req, res) => {
   if (!ok(req.body)) return res.status(400).json({ error: 'A name and a valid phone number are required.' });
   const b = req.body;
-  const { rows } = await pool.query(`INSERT INTO contacts(household_id,name,phone,category,notes,favorite) VALUES($1,$2,$3,$4,$5,$6) RETURNING ${COLS}`,
-    [req.household.id, b.name.trim(), b.phone.trim(), b.category || 'Other', b.notes || '', !!b.favorite]);
+  const birthDate = b.birth_date && /^\d{4}-\d{2}-\d{2}$/.test(b.birth_date) ? b.birth_date : null;
+  const { rows } = await pool.query(`INSERT INTO contacts(household_id,name,phone,category,notes,favorite,birth_date) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${COLS}`,
+    [req.household.id, b.name.trim(), b.phone.trim(), b.category || 'Other', b.notes || '', !!b.favorite, birthDate]);
   res.status(201).json(rows[0]);
 }));
 router.put('/:id', wrap(async (req, res) => {
   if (!ok(req.body)) return res.status(400).json({ error: 'A name and a valid phone number are required.' });
   const b = req.body;
-  const r = await pool.query('UPDATE contacts SET name=$1,phone=$2,category=$3,notes=$4,favorite=$5 WHERE id=$6 AND household_id=$7',
-    [b.name.trim(), b.phone.trim(), b.category || 'Other', b.notes || '', !!b.favorite, req.params.id, req.household.id]);
+  const birthDate = b.birth_date && /^\d{4}-\d{2}-\d{2}$/.test(b.birth_date) ? b.birth_date : null;
+  const r = await pool.query('UPDATE contacts SET name=$1,phone=$2,category=$3,notes=$4,favorite=$5,birth_date=$6 WHERE id=$7 AND household_id=$8',
+    [b.name.trim(), b.phone.trim(), b.category || 'Other', b.notes || '', !!b.favorite, birthDate, req.params.id, req.household.id]);
   r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' });
 }));
 router.put('/:id/qr', qrBody, wrap(async (req, res) => {
@@ -73,7 +75,8 @@ const init = async () => {
   await pool.query(`CREATE TABLE IF NOT EXISTS contacts (
     id SERIAL PRIMARY KEY, household_id INT NOT NULL REFERENCES households ON DELETE CASCADE,
     name TEXT NOT NULL, phone TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Other', notes TEXT DEFAULT '',
-    favorite BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ DEFAULT now())`);
+    favorite BOOLEAN NOT NULL DEFAULT false, birth_date DATE, created_at TIMESTAMPTZ DEFAULT now())`);
+  await pool.query(`ALTER TABLE contacts ADD COLUMN IF NOT EXISTS birth_date DATE`);
   await pool.query(`CREATE TABLE IF NOT EXISTS contact_qr (
     contact_id INT PRIMARY KEY REFERENCES contacts ON DELETE CASCADE, household_id INT NOT NULL REFERENCES households ON DELETE CASCADE,
     mime TEXT NOT NULL, data BYTEA NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
