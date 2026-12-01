@@ -39,6 +39,10 @@ PostgreSQL data is stored in the `pgdata` Docker volume. `db/init.sql` is applie
 
 To apply code changes or rebuild the containers, run `docker compose up -d --build`. To stop the stack without deleting data, run `docker compose down`. To permanently delete the local database and start fresh, run `docker compose down -v`.
 
+### Restore a household export
+
+In Settings, choose a household Excel export (`.xlsx`, up to 10 MB) and select **Import household data**. Imports into a household with existing records require confirmation and replace those records, including contact QR images. The import is transactional; a failed import leaves existing records unchanged. Members, passwords and contact QR images cannot be restored from the export. Member profile birthday events remain with the current members and are not imported. Where the database tracks record ownership, imported records are assigned to the importing user. CSV exports and system exports cannot be imported.
+
 ## Local development
 
 Start PostgreSQL and configure `DATABASE_URL` for the backend. Then, in separate terminals:

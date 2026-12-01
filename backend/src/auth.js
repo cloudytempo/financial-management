@@ -2,7 +2,7 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('./db');
-const { wrap, lockDown, logActivity, notify, randomCode } = require('./util');
+const { wrap, lockDown, logActivity, notify, randomCode, BIRTHDAY_MARKER } = require('./util');
 const SECRET = process.env.JWT_SECRET;
 if (!SECRET) throw new Error('JWT_SECRET is required');
 
@@ -15,7 +15,6 @@ const householdName = (value) => String(value || '').trim();
 const validHouseholdPassword = (value) => String(value || '').length >= 8;
 const recordActivity = logActivity;
 const COMPLAINT_CATEGORIES = ['Harassment', 'Inappropriate behavior', 'Financial dispute', 'Property damage', 'Rule violation', 'Other'];
-const BIRTHDAY_MARKER = 'auto_birthday';
 
 async function findHouseholdByCode(client, publicId) {
   return (await client.query('SELECT id,name,public_id,address,password_hash,created_by,is_active FROM households WHERE public_id=$1', [String(publicId || '').trim().toUpperCase()])).rows[0];
