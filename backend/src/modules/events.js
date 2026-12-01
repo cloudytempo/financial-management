@@ -1,48 +1,28 @@
 const router = require('express').Router();
 const pool = require('../db');
 const { wrap, lockDown, fmtDate } = require('../util');
+const { birthdayEvents } = require('./birthdays');
 const TYPES = ['Personal', 'Work', 'Family', 'Appointment', 'Birthday', 'Payment', 'Travel', 'Other'];
 const COLS = "id,title,type,to_char(event_date,'YYYY-MM-DD') AS event_date,to_char(event_time,'HH24:MI') AS event_time,notes";
 const ORDER = 'ORDER BY event_date, event_time NULLS FIRST, id';
 
+async function eventsBetween(householdId, from, to) {
+  const { rows: events } = await pool.query(`SELECT ${COLS} FROM events WHERE household_id=$1 AND event_date BETWEEN $2 AND $3 ${ORDER}`, [householdId, from, to]);
+  const { rows: contacts } = await pool.query("SELECT id,name,to_char(birth_date,'YYYY-MM-DD') AS birth_date FROM contacts WHERE household_id=$1 AND birth_date IS NOT NULL", [householdId]);
+  return [...events, ...birthdayEvents(contacts, from, to)]
+    .sort((a, b) => a.event_date.localeCompare(b.event_date) || (a.event_time || '').localeCompare(b.event_time || ''));
+}
+
 router.get('/', wrap(async (req, res) => {
   const { from, to } = req.query;
-  const { rows: events } = await pool.query(`SELECT ${COLS} FROM events WHERE household_id=$1 AND event_date BETWEEN $2 AND $3 ${ORDER}`, [req.household.id, from, to]);
-  
-  const { rows: birthdays } = await pool.query(`
-    SELECT 
-      CONCAT('bd_', c.id) AS id,
-      CONCAT(c.name, '''s Birthday') AS title,
-      'Birthday' AS type,
-      TO_CHAR(MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM DATE($2::text))::int, EXTRACT(DAY FROM c.birth_date)::int), 'YYYY-MM-DD') AS event_date,
-      NULL AS event_time,
-      CONCAT('Born ', EXTRACT(YEAR FROM c.birth_date)::int) AS notes
-    FROM contacts
-    WHERE household_id=$1 AND birth_date IS NOT NULL
-      AND MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM c.birth_date)::int, EXTRACT(DAY FROM c.birth_date)::int)::date BETWEEN DATE($2::text) AND DATE($3::text)
-  `, [req.household.id, from, to]);
-  
-  res.json([...events, ...birthdays]);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(to || '') || from > to)
+    return res.status(400).json({ error: 'Enter a valid date range.' });
+  res.json(await eventsBetween(req.household.id, from, to));
 }));
 // Agenda: everything from today onward for the next N days (default 60).
 router.get('/upcoming', wrap(async (req, res) => {
   const from = new Date(), to = new Date(); to.setDate(to.getDate() + (Number(req.query.days) || 60));
-  const { rows: events } = await pool.query(`SELECT ${COLS} FROM events WHERE household_id=$1 AND event_date BETWEEN $2 AND $3 ${ORDER}`, [req.household.id, fmtDate(from), fmtDate(to)]);
-  
-  const { rows: birthdays } = await pool.query(`
-    SELECT 
-      CONCAT('bd_', c.id) AS id,
-      CONCAT(c.name, '''s Birthday') AS title,
-      'Birthday' AS type,
-      TO_CHAR(MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM c.birth_date)::int, EXTRACT(DAY FROM c.birth_date)::int), 'YYYY-MM-DD') AS event_date,
-      NULL AS event_time,
-      CONCAT('Born ', EXTRACT(YEAR FROM c.birth_date)::int) AS notes
-    FROM contacts
-    WHERE household_id=$1 AND birth_date IS NOT NULL
-      AND MAKE_DATE(EXTRACT(YEAR FROM DATE($2::text))::int, EXTRACT(MONTH FROM c.birth_date)::int, EXTRACT(DAY FROM c.birth_date)::int)::date BETWEEN DATE($2::text) AND DATE($3::text)
-  `, [req.household.id, fmtDate(from), fmtDate(to)]);
-  
-  res.json([...events, ...birthdays]);
+  res.json(await eventsBetween(req.household.id, fmtDate(from), fmtDate(to)));
 }));
 router.post('/', wrap(async (req, res) => {
   const { title, event_date, event_time, notes, type } = req.body || {};

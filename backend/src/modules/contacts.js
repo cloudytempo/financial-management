@@ -5,6 +5,12 @@ const { wrap, lockDown } = require('../util');
 const COLS = "id,name,phone,category,notes,favorite,to_char(birth_date,'YYYY-MM-DD') AS birth_date";
 const CATS = ['Family', 'Emergency', 'Utilities', 'Services', 'Work', 'Other'];
 const ok = (b) => b.name && /^[+0-9()\-\s]{3,20}$/.test(b.phone || '') && CATS.includes(b.category || 'Other');
+const validBirthDate = (value) => {
+  if (value === undefined || value === null || value === '') return true;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 const QR_MAX_BYTES = 150 * 1024;
 const QR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -33,7 +39,8 @@ router.post('/emergency-seed', wrap(async (req, res) => {
 router.post('/', wrap(async (req, res) => {
   if (!ok(req.body)) return res.status(400).json({ error: 'A name and a valid phone number are required.' });
   const b = req.body;
-  const birthDate = b.birth_date && /^\d{4}-\d{2}-\d{2}$/.test(b.birth_date) ? b.birth_date : null;
+  if (!validBirthDate(b.birth_date)) return res.status(400).json({ error: 'Enter a valid birth date.' });
+  const birthDate = b.birth_date || null;
   const { rows } = await pool.query(`INSERT INTO contacts(household_id,name,phone,category,notes,favorite,birth_date) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${COLS}`,
     [req.household.id, b.name.trim(), b.phone.trim(), b.category || 'Other', b.notes || '', !!b.favorite, birthDate]);
   res.status(201).json(rows[0]);
@@ -41,9 +48,9 @@ router.post('/', wrap(async (req, res) => {
 router.put('/:id', wrap(async (req, res) => {
   if (!ok(req.body)) return res.status(400).json({ error: 'A name and a valid phone number are required.' });
   const b = req.body;
-  const birthDate = b.birth_date && /^\d{4}-\d{2}-\d{2}$/.test(b.birth_date) ? b.birth_date : null;
-  const r = await pool.query('UPDATE contacts SET name=$1,phone=$2,category=$3,notes=$4,favorite=$5,birth_date=$6 WHERE id=$7 AND household_id=$8',
-    [b.name.trim(), b.phone.trim(), b.category || 'Other', b.notes || '', !!b.favorite, birthDate, req.params.id, req.household.id]);
+  if (!validBirthDate(b.birth_date)) return res.status(400).json({ error: 'Enter a valid birth date.' });
+  const r = await pool.query('UPDATE contacts SET name=$1,phone=$2,category=$3,notes=$4,favorite=$5,birth_date=CASE WHEN $6 THEN $7::date ELSE birth_date END WHERE id=$8 AND household_id=$9',
+    [b.name.trim(), b.phone.trim(), b.category || 'Other', b.notes || '', !!b.favorite, b.birth_date !== undefined, b.birth_date || null, req.params.id, req.household.id]);
   r.rowCount ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' });
 }));
 router.put('/:id/qr', qrBody, wrap(async (req, res) => {

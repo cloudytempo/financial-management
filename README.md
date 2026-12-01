@@ -75,6 +75,8 @@ In the Expenses page, choose **Import CSV**. The included `data/belanjawanku.csv
 - An ongoing goal is flagged when its saved amount/status has not changed for two months (`STALE_MONTHS` in `backend/src/modules/goals.js`) or its target date has passed.
 - An expense is flagged as abnormal when it exceeds the average of other months for the same type by more than the greater of two standard deviations or 30%, with at least three other records.
 - Prayer times use the free Aladhan API with the JAKIM method and browser geolocation. Geolocation requires `localhost` or HTTPS; otherwise the app falls back to Kuala Lumpur.
+- The calendar detects the viewer's country from their IP address using BigDataCloud and loads national public holidays from [OpenWorkdays](https://openworkdays.com/) (CC BY 4.0). Both providers receive the browser's IP address. IP detection may be inaccurate, regional holidays are not included, and dates marked estimated may change. Available years depend on the provider; errors are shown in the calendar.
+- Contact birthdays appear annually in the calendar, starting in their birth year. February 29 birthdays appear on February 29 in leap years.
 - For access outside your home network, place the app behind HTTPS (for example, with Caddy or Cloudflare Tunnel) and keep `JWT_SECRET` private and strong. HTTPS is also needed for browser geolocation.
 
 ## Modules and extending Homint
